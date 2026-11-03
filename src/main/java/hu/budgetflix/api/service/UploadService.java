@@ -1,5 +1,6 @@
 package hu.budgetflix.api.service;
 
+import hu.budgetflix.api.model.MediaType;
 import hu.budgetflix.api.model.Status;
 import hu.budgetflix.api.model.dto.message.MediaMessage;
 import hu.budgetflix.api.model.dto.message.MediaRetryMsg;
@@ -30,6 +31,7 @@ public class UploadService {
         movie.setTitle(metaData.title());
         movie.setOverview(metaData.overview());
         movie.setStatus(Status.PROCESS);
+        movie.setMediaType(MediaType.MOVIE);
 
         Movie savedMovie = movieRepository.save(movie);
 
