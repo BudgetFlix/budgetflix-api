@@ -1,16 +1,16 @@
+
 name: Build and Push API
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
 
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-  
 
     permissions:
       contents: read
@@ -20,27 +20,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Make mvnw executable
-        run: chmod +x mvnw
-
-      - name: Build JAR
-        run: ./mvnw clean package -DskipTests
-
-      - name: Rename JAR
-        run: mv target/*.jar app.jar
-
       - name: Login to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io \
+            -u "${{ github.actor }}" \
+            --password-stdin
 
       - name: Build Docker image
-        run: docker build -t ghcr.io/budgetflix/budgetflix-api:dev .
+        run: |
+          docker build \
+            -t ghcr.io/budgetflix/budgetflix-api:dev \
+            .
 
       - name: Push Docker image
-        run: docker push ghcr.io/budgetflix/budgetflix-api:dev
-
+        if: github.event_name == 'push'
+        run: |
+          docker push ghcr.io/budgetflix/budgetflix-api:dev
