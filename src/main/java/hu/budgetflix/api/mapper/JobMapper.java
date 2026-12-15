@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class JobMapper {
     public JobDto toDto (Job job) {
-        return new JobDto(job.getId(),job.getStatus(), job.getErrorMsg());
+        Long movieId = job.getMovie() != null ? job.getMovie().getId() : null;
+        return new JobDto(job.getId(), movieId, job.getStatus(), job.getErrorMsg());
     }
 }
