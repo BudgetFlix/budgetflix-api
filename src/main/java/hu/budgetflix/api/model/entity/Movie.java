@@ -38,5 +38,7 @@ public class Movie {
 
     private String hls_path;
 
+    @Column(nullable = false)
+    private boolean streamable = false;
 
 }

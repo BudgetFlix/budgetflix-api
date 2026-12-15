@@ -19,11 +19,18 @@ public class UploadService {
     private final VideoProducer producer;
     private final MovieRepository movieRepository;
     private final JobRepository jobRepository;
+    private final ProgressService progressService;
 
-    public UploadService(VideoProducer producer, MovieRepository movieRepository, JobRepository jobRepository) {
+    public UploadService(
+            VideoProducer producer,
+            MovieRepository movieRepository,
+            JobRepository jobRepository,
+            ProgressService progressService
+    ) {
         this.producer = producer;
         this.movieRepository = movieRepository;
         this.jobRepository = jobRepository;
+        this.progressService = progressService;
     }
 
     public void uploadMovie(UploadMedia metaData) {
@@ -53,12 +60,14 @@ public class UploadService {
     public void handleRetryMovieMsg (MediaRetryMsg msg) {
         Job job = jobRepository.getJobById(msg.id());
         if (job == null) {
+            progressService.completeJob(msg.id());
             return;
         }
         Movie movie =  job.getMovie();
 
         if(Status.isDone(msg.status())){
             movie.setStatus(Status.DONE);
+            movie.setStreamable(true);
             movieRepository.save(movie);
             jobRepository.delete(job);
         } else {
@@ -70,6 +79,6 @@ public class UploadService {
             jobRepository.save(job);
         }
 
-
+        progressService.completeJob(msg.id());
     }
 }
