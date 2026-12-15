@@ -51,7 +51,6 @@ class ProgressServiceTest {
     @BeforeEach
     void setUp() {
         properties = new ProgressProperties();
-        properties.setSegmentDuration(Duration.ofSeconds(6));
         properties.setStreamableSegments(20);
         properties.setRedisTtl(Duration.ofMinutes(20));
         service = new ProgressService(

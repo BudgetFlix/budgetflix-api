@@ -13,18 +13,5 @@ public class QueueProperties {
 
     private String upload;
     private String uploadRetry;
-    private Progress progress = new Progress();
-
-    @Getter
-    @Setter
-    public static class Progress {
-        private String name;
-        private String type;
-        private Integer messageTtl;
-        private Integer maxLength;
-        private String overflow;
-        private Boolean durable;
-    }
-
-
+    private String progress;
 }

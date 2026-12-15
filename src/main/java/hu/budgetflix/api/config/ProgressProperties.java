@@ -13,7 +13,6 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "media.progress")
 public class ProgressProperties {
 
-    private Duration segmentDuration;
     private int streamableSegments;
     private Duration redisTtl;
 }

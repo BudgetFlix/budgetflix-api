@@ -24,7 +24,7 @@ public class ProgressConsumer {
         this.progressService = progressService;
     }
 
-    @RabbitListener(queues = "#{progressQueue.name}")
+    @RabbitListener(queues = "${queues.progress}")
     public void consume(Message message) {
         try {
             if (message == null || message.getMessageProperties() == null) {
