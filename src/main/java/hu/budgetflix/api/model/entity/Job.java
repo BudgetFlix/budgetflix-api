@@ -26,7 +26,8 @@ public class Job {
     @OneToOne
     Movie movie;
 
-    String errorMsg;
+    @Column(name = "error_msg", columnDefinition = "TEXT")
+    private String errorMsg;
 
     @ElementCollection
     private Map<Integer, String> videos = new HashMap<>();
