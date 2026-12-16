@@ -87,7 +87,7 @@ public class ProgressService {
             return;
         }
 
-        webSocketHandler.broadcast(new ProgressEvent(
+        webSocketHandler.broadcast(ProgressEvent.progress(
                 jobId,
                 movieId,
                 completedSegments,
