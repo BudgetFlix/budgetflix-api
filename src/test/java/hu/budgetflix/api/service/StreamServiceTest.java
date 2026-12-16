@@ -1,5 +1,7 @@
 package hu.budgetflix.api.service;
 
+import hu.budgetflix.api.exception.ConflictException;
+import hu.budgetflix.api.exception.NotFoundException;
 import hu.budgetflix.api.model.Status;
 import hu.budgetflix.api.model.dto.response.StreamDto;
 import hu.budgetflix.api.model.entity.Movie;
@@ -47,7 +49,17 @@ class StreamServiceTest {
         when(movieRepository.findById(1L)).thenReturn(Optional.of(movie));
 
         assertThatThrownBy(() -> service.getStreamUrl(1L))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("not ready");
+    }
+
+    @Test
+    void missingMovieThrowsNotFound() {
+        when(movieRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getStreamUrl(99L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("99");
     }
 
     @Test

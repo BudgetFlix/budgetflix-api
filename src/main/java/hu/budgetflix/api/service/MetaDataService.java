@@ -1,6 +1,7 @@
 package hu.budgetflix.api.service;
 
 import hu.budgetflix.api.client.TmdbClient;
+import hu.budgetflix.api.exception.BadRequestException;
 import hu.budgetflix.api.model.dto.response.TmdbSearchDto;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,9 @@ public class MetaDataService {
     }
 
     public List<TmdbSearchDto> searchMulti(String query) {
+        if (query == null || query.isBlank()) {
+            throw new BadRequestException("query must not be blank");
+        }
         return tmdbClient.search(query)
                 .stream()
                 .filter(item -> ("movie".equals(item.mediaType())

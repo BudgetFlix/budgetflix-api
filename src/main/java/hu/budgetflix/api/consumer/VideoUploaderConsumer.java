@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 
 @Service
 public class VideoUploaderConsumer {
+    private static final Logger LOG = LoggerFactory.getLogger(VideoUploaderConsumer.class);
     private static final Logger TRAFFIC_LOG = LoggerFactory.getLogger("hu.budgetflix.api.traffic");
     private static final Logger FORMAT_LOG = LoggerFactory.getLogger("hu.budgetflix.api.traffic.format");
 
@@ -24,7 +25,8 @@ public class VideoUploaderConsumer {
         FORMAT_LOG.debug("RabbitMQ inbound message format: type={}, payload={}",
                 msg == null ? "null" : msg.getClass().getName(), msg);
         if(msg == null) {
-            throw new RuntimeException("the retry message is null");
+            LOG.warn("Ignoring null retry message");
+            return;
         }
         uploadService.handleRetryMovieMsg(msg);
     }

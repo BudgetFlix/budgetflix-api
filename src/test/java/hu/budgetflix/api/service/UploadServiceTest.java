@@ -1,5 +1,8 @@
 package hu.budgetflix.api.service;
 
+import hu.budgetflix.api.exception.BadRequestException;
+import hu.budgetflix.api.exception.ConflictException;
+import hu.budgetflix.api.exception.ExternalServiceException;
 import hu.budgetflix.api.model.MediaType;
 import hu.budgetflix.api.model.Status;
 import hu.budgetflix.api.model.dto.message.MediaRetryMsg;
@@ -15,12 +18,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.amqp.AmqpException;
 
 import java.util.HashMap;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -64,7 +71,7 @@ class UploadServiceTest {
                 jobId,
                 "Test Movie",
                 MediaType.MOVIE,
-                new HashMap<>(),
+                videos(),
                 "Test overview",
                 123.45
         ));
@@ -72,6 +79,73 @@ class UploadServiceTest {
         ArgumentCaptor<Movie> movieCaptor = ArgumentCaptor.forClass(Movie.class);
         verify(movieRepository).save(movieCaptor.capture());
         assertThat(movieCaptor.getValue().getDuration()).isEqualTo(123.45);
+    }
+
+    @Test
+    void uploadMovieRejectsNullRequest() {
+        assertThatThrownBy(() -> service.uploadMovie(null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("must not be null");
+    }
+
+    @Test
+    void uploadMovieRejectsMissingFields() {
+        UUID jobId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> service.uploadMovie(new UploadMedia(null, "Title", MediaType.MOVIE,
+                videos(), "overview", 10.0)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("jobID");
+
+        assertThatThrownBy(() -> service.uploadMovie(new UploadMedia(jobId, " ", MediaType.MOVIE,
+                videos(), "overview", 10.0)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("title");
+
+        assertThatThrownBy(() -> service.uploadMovie(new UploadMedia(jobId, "Title", null,
+                videos(), "overview", 10.0)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("type");
+
+        assertThatThrownBy(() -> service.uploadMovie(new UploadMedia(jobId, "Title", MediaType.MOVIE,
+                new HashMap<>(), "overview", 10.0)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("videos");
+
+        assertThatThrownBy(() -> service.uploadMovie(new UploadMedia(jobId, "Title", MediaType.MOVIE,
+                videos(), "overview", 0.0)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("duration");
+    }
+
+    @Test
+    void uploadMovieRejectsDuplicateJob() {
+        UUID jobId = UUID.randomUUID();
+        when(jobRepository.existsById(jobId)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.uploadMovie(new UploadMedia(jobId, "Title", MediaType.MOVIE,
+                videos(), "overview", 10.0)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining(jobId.toString());
+
+        verify(movieRepository, never()).save(any(Movie.class));
+        verify(jobRepository, never()).save(any(Job.class));
+    }
+
+    @Test
+    void uploadMovieWrapsBrokerFailure() {
+        UUID jobId = UUID.randomUUID();
+        when(movieRepository.save(any(Movie.class))).thenAnswer(invocation -> {
+            Movie movie = invocation.getArgument(0);
+            movie.setId(11L);
+            return movie;
+        });
+        doThrow(new AmqpException("broker down")).when(producer).send(any());
+
+        assertThatThrownBy(() -> service.uploadMovie(new UploadMedia(jobId, "Title", MediaType.MOVIE,
+                videos(), "overview", 10.0)))
+                .isInstanceOf(ExternalServiceException.class)
+                .hasMessageContaining("Failed to queue");
     }
 
     @Test
@@ -115,6 +189,12 @@ class UploadServiceTest {
         service.handleRetryMovieMsg(new MediaRetryMsg(jobId, Status.DONE, null));
 
         verify(progressService).completeJob(jobId);
+    }
+
+    private HashMap<Integer, String> videos() {
+        HashMap<Integer, String> videos = new HashMap<>();
+        videos.put(1080, "/uploads/test-1080.mp4");
+        return videos;
     }
 
     private Movie movie(Long id) {
