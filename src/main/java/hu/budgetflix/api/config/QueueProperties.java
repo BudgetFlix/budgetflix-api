@@ -13,6 +13,5 @@ public class QueueProperties {
 
     private String upload;
     private String uploadRetry;
-
-
+    private String progress;
 }

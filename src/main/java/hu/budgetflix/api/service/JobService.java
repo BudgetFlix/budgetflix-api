@@ -6,8 +6,11 @@ import hu.budgetflix.api.model.dto.response.JobDto;
 import hu.budgetflix.api.model.entity.Job;
 import hu.budgetflix.api.model.entity.Movie;
 import hu.budgetflix.api.producer.VideoProducer;
+import hu.budgetflix.api.model.Status;
 import hu.budgetflix.api.repository.JobRepository;
+import hu.budgetflix.api.repository.MovieRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -16,13 +19,23 @@ import java.util.UUID;
 public class JobService {
 
     private final JobRepository jobRepository;
+    private final MovieRepository movieRepository;
     private final JobMapper jobMapper;
     private final VideoProducer videoProducer;
+    private final ProgressService progressService;
 
-    public JobService(JobRepository jobRepository, JobMapper jobMapper, VideoProducer videoProducer) {
+    public JobService(
+            JobRepository jobRepository,
+            MovieRepository movieRepository,
+            JobMapper jobMapper,
+            VideoProducer videoProducer,
+            ProgressService progressService
+    ) {
         this.jobRepository = jobRepository;
+        this.movieRepository = movieRepository;
         this.jobMapper = jobMapper;
         this.videoProducer = videoProducer;
+        this.progressService = progressService;
     }
 
     public List<JobDto> getAllJob() {
@@ -32,11 +45,25 @@ public class JobService {
                 .toList();
     }
 
+    @Transactional
     public void retry(UUID id) {
         Job job = jobRepository.getJobById(id);
-        Movie movie = job.getMovie();
-        MediaMessage msg = new MediaMessage(job.getId(), movie.getId(), job.getVideos(),movie.getMediaType(),true);
+        if (job == null) {
+            return;
+        }
 
+        Movie movie = job.getMovie();
+        job.setStatus(Status.PROCESS);
+        job.setErrorMsg("");
+        jobRepository.save(job);
+
+        movie.setStatus(Status.PROCESS);
+        movie.setStreamable(false);
+        movieRepository.save(movie);
+
+        progressService.resetJob(id);
+
+        MediaMessage msg = new MediaMessage(job.getId(), movie.getId(), job.getVideos(),movie.getMediaType(),true);
         videoProducer.send(msg);
     }
 }

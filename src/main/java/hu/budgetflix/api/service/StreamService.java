@@ -21,7 +21,7 @@ public class StreamService {
     public StreamDto getStreamUrl(long id) {
         Movie movie = movieRepository.findById(id).orElseThrow();
 
-        if (movie.getStatus() == Status.DONE) {
+        if (movie.getStatus() == Status.DONE || movie.isStreamable()) {
             return new StreamDto("/stream/movies/" + id + "/hls/index.m3u8");
         }
 

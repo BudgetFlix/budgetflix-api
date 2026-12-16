@@ -1,6 +1,5 @@
 package hu.budgetflix.api.config;
 
-import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
@@ -10,18 +9,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class RabbitConfig {
-
-
-
-    @Bean
-    public Queue uploadQueue(QueueProperties queues) {
-        return new Queue(queues.getUpload(), true);
-    }
-
-    @Bean
-    public Queue uploadRetryQueue(QueueProperties queues) {
-        return new Queue(queues.getUploadRetry(), true);
-    }
 
     @Bean
     public MessageConverter jsonMessageConverter() {

@@ -18,7 +18,7 @@ public class VideoUploaderConsumer {
         this.uploadService = uploadService;
     }
 
-    @RabbitListener(queues = "#{uploadRetryQueue.name}")
+    @RabbitListener(queues = "${queues.upload-retry}")
     public void consume(MediaRetryMsg msg){
         TRAFFIC_LOG.info("RabbitMQ message received from retry queue");
         FORMAT_LOG.debug("RabbitMQ inbound message format: type={}, payload={}",
