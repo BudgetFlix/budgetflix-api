@@ -1,5 +1,6 @@
 package hu.budgetflix.api.service;
 
+import hu.budgetflix.api.exception.NotFoundException;
 import hu.budgetflix.api.mapper.JobMapper;
 import hu.budgetflix.api.model.Status;
 import hu.budgetflix.api.model.dto.message.MediaMessage;
@@ -18,6 +19,7 @@ import java.util.HashMap;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,5 +75,15 @@ class JobServiceTest {
         verify(movieRepository).save(movie);
         verify(progressService).resetJob(jobId);
         verify(videoProducer).send(any(MediaMessage.class));
+    }
+
+    @Test
+    void retryMissingJobThrowsNotFound() {
+        UUID jobId = UUID.randomUUID();
+        when(jobRepository.getJobById(jobId)).thenReturn(null);
+
+        assertThatThrownBy(() -> service.retry(jobId))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining(jobId.toString());
     }
 }
