@@ -1,5 +1,7 @@
 package hu.budgetflix.api.service;
 
+import hu.budgetflix.api.exception.ExternalServiceException;
+import hu.budgetflix.api.exception.NotFoundException;
 import hu.budgetflix.api.mapper.JobMapper;
 import hu.budgetflix.api.model.dto.message.MediaMessage;
 import hu.budgetflix.api.model.dto.response.JobDto;
@@ -9,6 +11,8 @@ import hu.budgetflix.api.producer.VideoProducer;
 import hu.budgetflix.api.model.Status;
 import hu.budgetflix.api.repository.JobRepository;
 import hu.budgetflix.api.repository.MovieRepository;
+import org.springframework.amqp.AmqpException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,10 +53,14 @@ public class JobService {
     public void retry(UUID id) {
         Job job = jobRepository.getJobById(id);
         if (job == null) {
-            return;
+            throw new NotFoundException("Job not found: " + id);
         }
 
         Movie movie = job.getMovie();
+        if (movie == null) {
+            throw new NotFoundException("Movie not found for job: " + id);
+        }
+
         job.setStatus(Status.PROCESS);
         job.setErrorMsg("");
         jobRepository.save(job);
@@ -64,6 +72,10 @@ public class JobService {
         progressService.resetJob(id);
 
         MediaMessage msg = new MediaMessage(job.getId(), movie.getId(), job.getVideos(),movie.getMediaType(),true);
-        videoProducer.send(msg);
+        try {
+            videoProducer.send(msg);
+        } catch (AmqpException e) {
+            throw new ExternalServiceException(HttpStatus.SERVICE_UNAVAILABLE, "Failed to queue retry job", e);
+        }
     }
 }

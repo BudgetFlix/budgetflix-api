@@ -1,14 +1,18 @@
 package hu.budgetflix.api.client;
 
 
+import hu.budgetflix.api.exception.ExternalServiceException;
 import hu.budgetflix.api.model.dto.request.TmdbSearchRawDto;
 import hu.budgetflix.api.model.dto.response.TmdbSearchResponse;
 import hu.budgetflix.api.logging.OutboundHttpLoggingInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
 
@@ -31,17 +35,27 @@ public class TmdbClient {
     }
 
     public List<TmdbSearchRawDto> search(String query) {
+        try {
+            TmdbSearchResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/search/multi")
+                            .queryParam("query", query)
+                            .queryParam("include_adult", false)
+                            .queryParam("page", 1)
+                            .build())
+                    .retrieve()
+                    .body(TmdbSearchResponse.class);
 
-        TmdbSearchResponse response = restClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/search/multi")
-                        .queryParam("query", query)
-                        .queryParam("include_adult", false)
-                        .queryParam("page", 1)
-                        .build())
-                .retrieve()
-                .body(TmdbSearchResponse.class);
+            if (response == null || response.results() == null) {
+                throw new ExternalServiceException("TMDB returned an empty response");
+            }
 
-        return response.results();
+            return response.results();
+        } catch (RestClientResponseException e) {
+            throw new ExternalServiceException(
+                    "TMDB request failed with status " + e.getStatusCode().value(), e);
+        } catch (ResourceAccessException e) {
+            throw new ExternalServiceException(HttpStatus.SERVICE_UNAVAILABLE, "TMDB service is unavailable", e);
+        }
     }
 }
