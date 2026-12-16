@@ -37,6 +37,7 @@ public class UploadService {
         Movie movie = new Movie();
         movie.setTitle(metaData.title());
         movie.setOverview(metaData.overview());
+        movie.setDuration(metaData.duration());
         movie.setStatus(Status.PROCESS);
         movie.setMediaType(MediaType.MOVIE);
 

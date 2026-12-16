@@ -38,6 +38,8 @@ public class Movie {
 
     private String hls_path;
 
+    private Double duration;
+
     @Column(nullable = false)
     private boolean streamable = false;
 
