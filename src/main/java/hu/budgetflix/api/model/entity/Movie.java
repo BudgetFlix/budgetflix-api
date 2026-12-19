@@ -34,9 +34,8 @@ public class Movie {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String overview;
-
-    private String hls_path;
 
     private Double duration;
 

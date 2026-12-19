@@ -166,12 +166,45 @@ class ProgressServiceTest {
     }
 
     @Test
-    void calculatesThresholdPercentage() {
-        assertThat(service.calculatePercentage(1)).isEqualTo(5);
-        assertThat(service.calculatePercentage(10)).isEqualTo(50);
-        assertThat(service.calculatePercentage(19)).isEqualTo(95);
-        assertThat(service.calculatePercentage(20)).isEqualTo(100);
-        assertThat(service.calculatePercentage(42)).isEqualTo(100);
+    void calculatesDurationBasedPercentage() {
+        assertThat(service.calculatePercentage(1, 120.0)).isEqualTo(5);
+        assertThat(service.calculatePercentage(10, 120.0)).isEqualTo(50);
+        assertThat(service.calculatePercentage(20, 120.0)).isEqualTo(100);
+        assertThat(service.calculatePercentage(1, 60.0)).isEqualTo(10);
+        assertThat(service.calculatePercentage(5, 60.0)).isEqualTo(50);
+        assertThat(service.calculatePercentage(50, 60.0)).isEqualTo(100);
+    }
+
+    @Test
+    void fallsBackToSegmentThresholdWhenDurationIsMissingOrInvalid() {
+        assertThat(service.calculatePercentage(1, null)).isEqualTo(5);
+        assertThat(service.calculatePercentage(10, 0.0)).isEqualTo(50);
+        assertThat(service.calculatePercentage(19, -1.0)).isEqualTo(95);
+        assertThat(service.calculatePercentage(20, 0.0)).isEqualTo(100);
+    }
+
+    @Test
+    void usesAndStoresMovieDurationForPercentage() {
+        UUID jobId = UUID.randomUUID();
+        Movie movie = movie(7L);
+        movie.setDuration(60.0);
+        Job job = new Job(jobId, Status.PROCESS, movie, "", new HashMap<>());
+
+        when(stateStore.isCompleted(jobId)).thenReturn(false);
+        when(stateStore.find(jobId)).thenReturn(Optional.empty());
+        when(jobRepository.findById(jobId)).thenReturn(Optional.of(job));
+        when(stateStore.saveIfNotCompleted(eq(jobId), any(), any())).thenReturn(true);
+
+        service.handleProgress(jobId, 3);
+
+        ArgumentCaptor<ProgressState> stateCaptor = ArgumentCaptor.forClass(ProgressState.class);
+        verify(stateStore).saveIfNotCompleted(eq(jobId), stateCaptor.capture(), eq(Duration.ofMinutes(20)));
+        assertThat(stateCaptor.getValue().percentage()).isEqualTo(30);
+        assertThat(stateCaptor.getValue().durationSeconds()).isEqualTo(60.0);
+
+        ArgumentCaptor<ProgressEvent> eventCaptor = ArgumentCaptor.forClass(ProgressEvent.class);
+        verify(webSocketHandler).broadcast(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().percentage()).isEqualTo(30);
     }
 
     @Test

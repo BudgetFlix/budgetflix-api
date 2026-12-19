@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -79,6 +80,27 @@ class UploadServiceTest {
         ArgumentCaptor<Movie> movieCaptor = ArgumentCaptor.forClass(Movie.class);
         verify(movieRepository).save(movieCaptor.capture());
         assertThat(movieCaptor.getValue().getDuration()).isEqualTo(123.45);
+    }
+
+    @Test
+    void uploadMovieDefaultsMissingOverviewToEmptyString() {
+        UUID jobId = UUID.randomUUID();
+        when(movieRepository.save(any(Movie.class))).thenAnswer(invocation -> {
+            Movie movie = invocation.getArgument(0);
+            movie.setId(11L);
+            return movie;
+        });
+
+        service.uploadMovie(new UploadMedia(jobId, "First Movie", MediaType.MOVIE,
+                videos(), null, 10.0));
+        service.uploadMovie(new UploadMedia(UUID.randomUUID(), "Second Movie", MediaType.MOVIE,
+                videos(), "   ", 10.0));
+
+        ArgumentCaptor<Movie> movieCaptor = ArgumentCaptor.forClass(Movie.class);
+        verify(movieRepository, times(2)).save(movieCaptor.capture());
+        assertThat(movieCaptor.getAllValues())
+                .extracting(Movie::getOverview)
+                .containsOnly("");
     }
 
     @Test

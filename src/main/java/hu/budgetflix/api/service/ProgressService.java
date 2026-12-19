@@ -17,6 +17,9 @@ import java.util.UUID;
 @Service
 public class ProgressService {
 
+    // TODO: make segment duration configurable
+    private static final double SEGMENT_DURATION_SECONDS = 6.0;
+
     private final JobRepository jobRepository;
     private final MovieRepository movieRepository;
     private final ProgressStateStore stateStore;
@@ -48,25 +51,28 @@ public class ProgressService {
 
         ProgressState current;
         Long movieId;
+        Double durationSeconds;
 
         Optional<ProgressState> existing = stateStore.find(jobId);
         if (existing.isPresent()) {
             current = existing.get();
             movieId = current.movieId();
+            durationSeconds = current.durationSeconds();
         } else {
             Job job = jobRepository.findById(jobId).orElse(null);
             if (job == null || job.getStatus() != Status.PROCESS || job.getMovie() == null) {
                 return;
             }
             movieId = job.getMovie().getId();
-            current = new ProgressState(jobId.toString(), movieId, 0, 0, false, 0L);
+            durationSeconds = job.getMovie().getDuration();
+            current = new ProgressState(jobId.toString(), movieId, 0, 0, false, durationSeconds, 0L);
         }
 
         if (completedSegments <= current.completedSegments()) {
             return;
         }
 
-        int percentage = calculatePercentage(completedSegments);
+        int percentage = calculatePercentage(completedSegments, durationSeconds);
         boolean streamable = current.streamable() || completedSegments >= properties.getStreamableSegments();
         boolean becameStreamable = !current.streamable() && streamable;
 
@@ -80,6 +86,7 @@ public class ProgressService {
                 completedSegments,
                 percentage,
                 streamable,
+                durationSeconds,
                 System.currentTimeMillis()
         );
 
@@ -96,11 +103,18 @@ public class ProgressService {
         ));
     }
 
-    public int calculatePercentage(int completedSegments) {
-        long percentage = Math.round(
-                completedSegments * 100.0 / properties.getStreamableSegments()
-        );
-        return (int) Math.min(100, percentage);
+    public int calculatePercentage(int completedSegments, Double durationSeconds) {
+        long percentage;
+        if (durationSeconds == null || durationSeconds <= 0) {
+            percentage = Math.round(
+                    completedSegments * 100.0 / properties.getStreamableSegments()
+            );
+        } else {
+            percentage = Math.round(
+                    completedSegments * SEGMENT_DURATION_SECONDS * 100.0 / durationSeconds
+            );
+        }
+        return (int) Math.max(0, Math.min(100, percentage));
     }
 
     public void completeJob(UUID jobId) {

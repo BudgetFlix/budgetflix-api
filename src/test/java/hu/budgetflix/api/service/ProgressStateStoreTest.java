@@ -45,7 +45,7 @@ class ProgressStateStoreTest {
     @Test
     void savesStateWithTwentyMinuteTtlAndTombstoneGuard() {
         UUID jobId = UUID.randomUUID();
-        ProgressState state = new ProgressState(jobId.toString(), 7L, 5, 25, false, 123L);
+        ProgressState state = new ProgressState(jobId.toString(), 7L, 5, 25, false, 120.0, 123L);
         when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any())).thenReturn(1L);
 
         boolean saved = store.saveIfNotCompleted(jobId, state, Duration.ofMinutes(20));
@@ -58,7 +58,9 @@ class ProgressStateStoreTest {
                 payloadCaptor.capture(),
                 eq("1200000")
         );
-        assertThat(payloadCaptor.getValue().toString()).contains("\"completedSegments\":5");
+        assertThat(payloadCaptor.getValue().toString())
+                .contains("\"completedSegments\":5")
+                .contains("\"durationSeconds\":120.0");
     }
 
     @Test

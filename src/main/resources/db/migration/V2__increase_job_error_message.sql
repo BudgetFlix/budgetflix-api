@@ -1,2 +1,0 @@
-ALTER TABLE job
-    ALTER COLUMN error_msg TYPE TEXT;

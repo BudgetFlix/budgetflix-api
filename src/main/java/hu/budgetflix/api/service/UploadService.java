@@ -49,7 +49,7 @@ public class UploadService {
 
         Movie movie = new Movie();
         movie.setTitle(metaData.title());
-        movie.setOverview(metaData.overview());
+        movie.setOverview(defaultOverview(metaData.overview()));
         movie.setDuration(metaData.duration());
         movie.setStatus(Status.PROCESS);
         movie.setMediaType(MediaType.MOVIE);
@@ -72,6 +72,13 @@ public class UploadService {
         } catch (AmqpException e) {
             throw new ExternalServiceException(HttpStatus.SERVICE_UNAVAILABLE, "Failed to queue upload job", e);
         }
+    }
+
+    private String defaultOverview(String overview) {
+        if (overview == null || overview.isBlank()) {
+            return "";
+        }
+        return overview;
     }
 
     private void validateUpload(UploadMedia metaData) {
